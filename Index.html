@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Fisika Gerak Parabola</title>
+    
+    <style>
+        /* CSS (style.css) */
+        body {
+            font-family: sans-serif;
+            text-align: center;
+            background-color: #f4f4f9;
+            padding: 20px;
+        }
+        h1 {
+            color: #333;
+        }
+        #gameCanvas {
+            border: 2px solid #007bff;
+            background-color: #e0f7fa;
+            margin-top: 15px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        #controls {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            display: inline-block;
+            background-color: #fff;
+            text-align: left;
+        }
+        label {
+            display: inline-block;
+            width: 250px;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="number"] {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 80px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        #start-button {
+            background-color: #28a745;
+            color: white;
+        }
+        #start-button:hover {
+            background-color: #1e7e34;
+        }
+        #reset-button {
+            background-color: #ffc107;
+            color: #333;
+        }
+        #reset-button:hover {
+            background-color: #e0a800;
+        }
+        #results {
+            margin-top: 20px;
+            padding: 15px;
+            border: 2px dashed #007bff;
+            display: inline-block;
+            background-color: #f0f8ff;
+            border-radius: 8px;
+        }
+        #results p {
+            margin: 5px 0;
+            font-size: 1.1em;
+        }
+        #results span {
+            font-weight: bold;
+            color: #d9534f;
+        }
+    </style>
+</head>
+<body>
+    <h1>Simulasi Gerak Parabola dengan Hambatan Udara</h1>
+
+    <div id="controls">
+        <label for="velocity">Kecepatan Awal (m/s):</label>
+        <input type="number" id="velocity" value="40" min="0"><br>
+
+        <label for="angle">Sudut Peluncuran (derajat):</label>
+        <input type="number" id="angle" value="45" min="0" max="90"><br>
+
+        <label for="airResistance">Koefisien Hambatan Udara (k):</label>
+        <input type="number" id="airResistance" value="0.01" min="0" step="0.001"><br>
+        
+        <button id="start-button">Luncurkan</button>
+        <button id="reset-button">Reset</button>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div id="results">
+        <p>Jarak Horizontal: <span id="distance">0.00</span> m</p>
+        <p>Waktu Penerbangan: <span id="time">0.00</span> s</p>
+    </div>
+
+    <script>
+        // JavaScript (script.js)
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const g = 9.81; // Percepatan gravitasi (m/s^2)
+        let animationId; 
+
+        // Variabel keadaan
+        let t = 0; // Waktu
+        let x = 0; // Posisi X
+        let y = 0; // Posisi Y
+        let vx = 0; // Kecepatan X
+        let vy = 0; // Kecepatan Y
+        let dt = 0.05; // Interval waktu diskrit (semakin kecil, semakin akurat)
+
+        // Posisi awal proyektil (di kiri bawah)
+        const initialY = canvas.height - 10;
+        const initialX = 10;
+
+        // Fungsi untuk konversi derajat ke radian
+        const toRadians = (degrees) => degrees * (Math.PI / 180);
+
+        function drawProjectile(px, py) {
+            ctx.beginPath();
+            ctx.arc(px, py, 5, 0, 2 * Math.PI); // Proyektil berbentuk lingkaran radius 5
+            ctx.fillStyle = 'red';
+            ctx.fill();
+            ctx.closePath();
+            
+            // Garis tanah
+            ctx.beginPath();
+            ctx.moveTo(0, initialY);
+            ctx.lineTo(canvas.width, initialY);
+            ctx.strokeStyle = '#333';
+            ctx.stroke();
+            ctx.closePath();
+        }
+
+        function resetSimulation() {
+            // Ambil input dari HTML
+            const V0 = parseFloat(document.getElementById('velocity').value);
+            const angleDeg = parseFloat(document.getElementById('angle').value);
+            const angleRad = toRadians(angleDeg);
+            
+            // Hentikan animasi jika ada yang berjalan
+            cancelAnimationFrame(animationId);
+
+            // Hitung komponen kecepatan awal
+            vx = V0 * Math.cos(angleRad);
+            vy = V0 * Math.sin(angleRad);
+            
+            // Set ulang keadaan
+            t = 0;
+            x = initialX;
+            y = initialY;
+
+            // Bersihkan canvas dan hasil
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            document.getElementById('distance').textContent = '0.00';
+            document.getElementById('time').textContent = '0.00';
+            
+            // Gambar posisi awal
+            drawProjectile(x, y);
+        }
+
+        function updateSimulation() {
+            const k = parseFloat(document.getElementById('airResistance').value);
+            
+            // Kriteria penghentian: objek jatuh di bawah "tanah"
+            if (y >= initialY) {
+                cancelAnimationFrame(animationId);
+                // Pastikan hasil akhir akurat
+                document.getElementById('distance').textContent = (x - initialX).toFixed(2);
+                document.getElementById('time').textContent = t.toFixed(2);
+                console.log("Simulasi Selesai.");
+                return;
+            }
+
+            // --- LOGIKA FISIKA DENGAN HAMBATAN UDARA (Metode Euler) ---
+            // Kecepatan total (magnitudo)
+            const V = Math.sqrt(vx*vx + vy*vy);
+
+            // Gaya hambat udara (asumsi F_air = -k * v^2 untuk model sederhana, di sini kita pakai F = -k*V*v)
+            // Gaya berbanding terbalik dengan kecepatan (Drag Proportional to V)
+            const F_air_x = -k * V * vx;
+            const F_air_y = -k * V * vy;
+
+            // Percepatan (asumsi massa m=1 untuk menyederhanakan F=a)
+            const ax = F_air_x;
+            // Percepatan Y (Termasuk Gravitasi dan Hambatan)
+            const ay = -g + F_air_y;
+            
+            // Perbarui Kecepatan
+            vx += ax * dt;
+            vy += ay * dt;
+
+            // Perbarui Posisi
+            x += vx * dt;
+            // Catatan: Koordinat Y di canvas bertambah ke bawah, jadi kita kurangi vy
+            y += -vy * dt; 
+            
+            t += dt;
+
+            // Bersihkan dan Gambar ulang
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawProjectile(x, y);
+
+            // Tampilkan hasil sementara
+            document.getElementById('distance').textContent = (x - initialX).toFixed(2);
+            document.getElementById('time').textContent = t.toFixed(2);
+
+            // Lanjutkan loop animasi
+            animationId = requestAnimationFrame(updateSimulation);
+        }
+
+        // --- Event Listener ---
+        document.getElementById('start-button').addEventListener('click', () => {
+            resetSimulation();
+            animationId = requestAnimationFrame(updateSimulation);
+        });
+
+        document.getElementById('reset-button').addEventListener('click', () => {
+            resetSimulation();
+        });
+
+        // Inisialisasi saat memuat halaman
+        window.onload = resetSimulation;
+
+    </script>
+</body>
+</html>
